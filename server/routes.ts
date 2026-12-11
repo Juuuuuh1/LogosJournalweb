@@ -423,12 +423,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Only HTTPS URLs are allowed" });
       }
 
-      if (!allowedHosts.includes(parsedUrl.hostname)) {
+      if (parsedUrl.username || parsedUrl.password || parsedUrl.port || !allowedHosts.includes(parsedUrl.hostname)) {
         return res.status(400).json({ message: "URL domain not allowed" });
       }
 
       // Fetch the image from the validated external URL
-      const response = await fetch(url);
+      const response = await fetch(parsedUrl, { redirect: 'error' });
       
       if (!response.ok) {
         return res.status(404).json({ message: "Image not found or expired" });
