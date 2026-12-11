@@ -423,12 +423,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Only HTTPS URLs are allowed" });
       }
 
-      if (!allowedHosts.includes(parsedUrl.hostname)) {
+      const trustedHost = allowedHosts.find((host) => host === parsedUrl.hostname);
+      if (parsedUrl.username || parsedUrl.password || parsedUrl.port || !trustedHost) {
         return res.status(400).json({ message: "URL domain not allowed" });
       }
 
+      const decodedPath = decodeURIComponent(parsedUrl.pathname);
+      if (decodedPath.includes('..')) {
+        return res.status(400).json({ message: "Invalid URL path" });
+      }
+
+      // Build a canonical URL from trusted components instead of using user input directly
+      const safeUrl = new URL(`https://${trustedHost}`);
+      safeUrl.pathname = parsedUrl.pathname;
+      safeUrl.search = parsedUrl.search;
+
       // Fetch the image from the validated external URL
-      const response = await fetch(url);
+      const response = await fetch(safeUrl, { redirect: 'error' });
       
       if (!response.ok) {
         return res.status(404).json({ message: "Image not found or expired" });
