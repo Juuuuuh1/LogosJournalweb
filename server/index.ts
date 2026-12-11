@@ -1,8 +1,27 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import rateLimit from "express-rate-limit";
 
 const app = express();
+
+// Configure Express to trust proxy headers securely for Replit environment
+app.set('trust proxy', 1); // Trust only first proxy (Replit's load balancer)
+
+// Rate limiting for security - protects against abuse of file system access and API calls
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 1000, // Limit each IP to 1000 requests per windowMs (generous for SPA)
+  message: {
+    error: "Too many requests from this IP, please try again later."
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Apply rate limiting to all requests
+app.use(generalLimiter);
+
 app.use(express.json({ limit: '10mb' })); // Increase limit for journal content
 app.use(express.urlencoded({ extended: false }));
 

@@ -15,6 +15,8 @@ An AI-powered philosophical journaling platform that transforms daily reflection
 - Transforms multiple-choice and written responses into coherent narratives
 - Maintains philosophical depth while incorporating personal insights
 - Generates 200-400 word thoughtful journal entries
+- 1,000 curated philosophical quotes spanning 2,500+ years of wisdom from Ancient to Contemporary thinkers
+- User-controlled quote changes with session deduplication ensuring maximum variety
 
 ### 🎨 Multi-Modal Content Creation
 - **Artwork Generation**: Realistic visual representations using DALL-E 3
@@ -62,14 +64,11 @@ npm install
 ```
 
 3. **Set up environment variables**
-Create a `.env` file in the root directory:
+Copy the example file and update the values:
 ```bash
-# Database (optional)
-DATABASE_URL=your_postgresql_connection_string
-
-# Development settings
-NODE_ENV=development
+cp .env.example .env
 ```
+`DATABASE_URL` is required for database migrations and CI workflows but optional for basic local development (an in-memory store is used when absent).
 
 4. **Start the application**
 ```bash
@@ -157,6 +156,7 @@ npm run dev          # Start development server
 npm run build        # Build for production
 npm run preview      # Preview production build
 npm run type-check   # Run TypeScript checking
+npm run db:push      # Run database migrations (requires DATABASE_URL)
 ```
 
 ### Environment Configuration
@@ -166,15 +166,19 @@ The application automatically detects the environment and configures itself acco
 - **Development**: Hot reload, detailed error messages, in-memory storage fallback
 - **Production**: Optimized builds, error handling, database persistence
 
-## API Endpoints
+For continuous integration workflows, ensure a `DATABASE_URL` value is provided so that database migrations and checks can run.
 
-### Questions
-- `POST /api/questions/generate` - Generate initial philosophical questions
-- `POST /api/questions/next` - Generate follow-up question based on responses
+## API Integration
 
-### Journal
-- `POST /api/journal/generate` - Create journal entry from responses
-- `POST /api/journal/revise` - Revise existing journal entry
+### Direct OpenAI Integration
+- All question generation and journal synthesis happens directly from frontend to OpenAI API
+- Eliminates server-side processing for better performance and security
+- Users provide their own OpenAI API keys for complete control
+
+### Server Endpoints
+- `POST /api/validate-key` - Validate OpenAI API key format
+- `POST /api/generate-image` - Generate artwork using DALL-E 3
+- `POST /api/find-image` - Search for relevant images with smart keyword extraction
 
 ## Deployment
 
@@ -189,6 +193,17 @@ The application automatically detects the environment and configures itself acco
 3. Start the server: `npm start`
 4. Configure reverse proxy (nginx recommended)
 
+## Security
+
+Logos Journal implements comprehensive security measures:
+
+- **TruffleHog OSS**: Automated secret scanning for API keys and credentials
+- **Semgrep**: Static code analysis for security vulnerabilities
+- **GitHub CodeQL**: Advanced semantic code analysis for security patterns
+- **Dependabot**: Automated dependency updates with security prioritization
+- **Rate Limiting**: Protection against API and file system abuse
+- **API Key Protection**: Secure client-side storage with server-side filtering
+
 ## Contributing
 
 1. Fork the repository
@@ -198,6 +213,8 @@ The application automatically detects the environment and configures itself acco
 5. Commit your changes: `git commit -am 'Add feature'`
 6. Push to the branch: `git push origin feature-name`
 7. Submit a pull request
+
+All contributions automatically undergo security analysis via our integrated scanning tools.
 
 ## License
 

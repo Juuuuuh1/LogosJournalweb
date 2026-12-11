@@ -1,15 +1,14 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { z } from "zod";
 import { storage } from "./storage";
 import { OpenAIService } from "./services/openai";
 import { 
   apiKeyConfigSchema, 
-  generateQuestionsSchema, 
-  generateJournalSchema,
-  reviseJournalSchema,
   generateImageSchema,
   findImageSchema,
-  insertJournalEntrySchema 
+  insertJournalEntrySchema,
+  journalEntryIdSchema 
 } from "@shared/schema";
 
 // Helper function to extract personal keywords from journal text
@@ -69,30 +68,10 @@ function extractThemesFromText(text: string): string[] {
   return themes.slice(0, 3); // Limit to top 3 themes
 }
 
-// Function to search Unsplash for free images
+// Function to search Unsplash for free images (requires API key setup)
 async function searchUnsplashImages(query: string): Promise<any[]> {
-  try {
-    // Using Unsplash's public API endpoint for search
-    const response = await fetch(
-      `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=10&orientation=landscape`,
-      {
-        headers: {
-          'Authorization': 'Client-ID your-unsplash-access-key' // This would need to be set up
-        }
-      }
-    );
-    
-    if (!response.ok) {
-      // Fallback to a curated list of philosophical images
-      return getFallbackPhilosophicalImages(query);
-    }
-    
-    const data = await response.json();
-    return data.results || [];
-  } catch (error) {
-    // Return fallback images if API fails
-    return getFallbackPhilosophicalImages(query);
-  }
+  // Always use fallback images as Unsplash API requires proper setup
+  return getFallbackPhilosophicalImages(query);
 }
 
 // Track used images to avoid repetition per session
@@ -250,8 +229,6 @@ function getFallbackPhilosophicalImages(query: string, sessionId: string = 'defa
     selectedCategory = 'nature';
   }
 
-  console.log(`Fallback image search: query="${query}", selected category="${selectedCategory}"`);
-  
   const selectedImages = imageCategories[selectedCategory as keyof typeof imageCategories] || imageCategories.nature;
   
   // Filter out already used images for this session
@@ -260,7 +237,6 @@ function getFallbackPhilosophicalImages(query: string, sessionId: string = 'defa
   // If all images in category are used, reset the session
   if (availableImages.length === 0) {
     sessionUsedImages.clear();
-    console.log('Reset used images for session - all images in category were used');
     const randomImage = selectedImages[Math.floor(Math.random() * selectedImages.length)];
     sessionUsedImages.add(randomImage.urls.regular);
     return [randomImage];
@@ -284,66 +260,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ valid: isValid });
     } catch (error) {
       res.status(400).json({ 
-        message: error instanceof Error ? error.message : "Invalid request" 
+        message: "Invalid API key format" 
       });
     }
   });
 
-  // Generate philosophical questions
-  app.post("/api/generate-questions", async (req, res) => {
-    try {
-      const { apiKey } = generateQuestionsSchema.parse(req.body);
-      const openaiService = new OpenAIService(apiKey);
-      const questions = await openaiService.generatePhilosophicalQuestions();
-      
-      res.json({ questions });
-    } catch (error) {
-      res.status(500).json({ 
-        message: error instanceof Error ? error.message : "Failed to generate questions" 
-      });
-    }
-  });
-
-  // Generate journal entry from responses
-  app.post("/api/generate-journal", async (req, res) => {
-    try {
-      const { apiKey, responses } = generateJournalSchema.parse(req.body);
-      const openaiService = new OpenAIService(apiKey);
-      const journalResponse = await openaiService.synthesizeJournalEntry(responses);
-      
-      // Save to storage
-      const journalEntry = await storage.createJournalEntry({
-        date: new Date().toISOString().split('T')[0],
-        questions: [], // Could store the original questions if needed
-        responses,
-        finalEntry: journalResponse.finalEntry,
-      });
-      
-      res.json({ 
-        ...journalResponse,
-        entryId: journalEntry.id 
-      });
-    } catch (error) {
-      res.status(500).json({ 
-        message: error instanceof Error ? error.message : "Failed to generate journal entry" 
-      });
-    }
-  });
-
-  // Revise journal entry based on user feedback
-  app.post("/api/revise-journal", async (req, res) => {
-    try {
-      const { apiKey, currentEntry, revisionPrompt, originalQuote } = reviseJournalSchema.parse(req.body);
-      const openaiService = new OpenAIService(apiKey);
-      const revisedJournal = await openaiService.reviseJournalEntry(currentEntry, revisionPrompt, originalQuote);
-      
-      res.json(revisedJournal);
-    } catch (error) {
-      res.status(500).json({ 
-        message: error instanceof Error ? error.message : "Failed to revise journal entry" 
-      });
-    }
-  });
+  // Note: Question generation and journal synthesis now happen directly from frontend to OpenAI
+  // These routes are kept for potential future server-side functionality
 
   // Generate image based on journal content
   app.post("/api/generate-image", async (req, res) => {
@@ -355,7 +278,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(imageResponse);
     } catch (error) {
       res.status(500).json({ 
-        message: error instanceof Error ? error.message : "Failed to generate image" 
+        message: "Failed to generate image" 
       });
     }
   });
@@ -370,7 +293,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let searchQuery: string;
       if (searchTerms && searchTerms.trim()) {
         searchQuery = searchTerms.trim();
-        console.log(`Using custom search terms: "${searchQuery}"`);
       } else {
         // Extract personal content keywords from journal entry
         const personalKeywords = extractPersonalKeywords(journalEntry);
@@ -379,10 +301,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Prioritize personal keywords if found
         if (personalKeywords.length > 0) {
           searchQuery = personalKeywords.join(' ');
-          console.log(`Using personal keywords: "${searchQuery}"`);
         } else {
           searchQuery = extractedThemes.join(' ');
-          console.log(`Using extracted themes: "${searchQuery}"`);
         }
       }
       
@@ -437,7 +357,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       res.status(500).json({ 
-        message: error instanceof Error ? error.message : "Failed to find relevant image" 
+        message: "Failed to find relevant image" 
       });
     }
   });
@@ -449,7 +369,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ entries });
     } catch (error) {
       res.status(500).json({ 
-        message: error instanceof Error ? error.message : "Failed to fetch journal entries" 
+        message: "Failed to fetch journal entries" 
       });
     }
   });
@@ -457,7 +377,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get specific journal entry
   app.get("/api/journal-entries/:id", async (req, res) => {
     try {
-      const { id } = req.params;
+      const { id } = journalEntryIdSchema.parse(req.params);
       const entry = await storage.getJournalEntry(id);
       
       if (!entry) {
@@ -466,8 +386,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({ entry });
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid journal entry ID" });
+      }
       res.status(500).json({ 
-        message: error instanceof Error ? error.message : "Failed to fetch journal entry" 
+        message: "Failed to fetch journal entry" 
+      });
+    }
+  });
+
+  // Proxy endpoint for downloading images (to avoid CORS issues)
+  app.get("/api/download-image", async (req, res) => {
+    try {
+      const { url, filename } = req.query;
+      
+      if (!url || typeof url !== 'string') {
+        return res.status(400).json({ message: "Image URL is required" });
+      }
+
+      // Security: Validate URL to prevent SSRF attacks
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(url);
+      } catch {
+        return res.status(400).json({ message: "Invalid URL format" });
+      }
+
+      // Only allow HTTPS URLs from trusted domains
+      const allowedHosts = [
+        'oaidalleapiprodscus.blob.core.windows.net', // OpenAI DALL-E images
+        'cdn.openai.com', // OpenAI CDN
+        'images.unsplash.com', // Unsplash images (if used)
+      ];
+
+      if (parsedUrl.protocol !== 'https:') {
+        return res.status(400).json({ message: "Only HTTPS URLs are allowed" });
+      }
+
+      if (!allowedHosts.includes(parsedUrl.hostname)) {
+        return res.status(400).json({ message: "URL domain not allowed" });
+      }
+
+      // Fetch the image from the validated external URL
+      const response = await fetch(url);
+      
+      if (!response.ok) {
+        return res.status(404).json({ message: "Image not found or expired" });
+      }
+
+      // Validate content type is an image
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.startsWith('image/')) {
+        return res.status(400).json({ message: "URL does not point to a valid image" });
+      }
+
+      const imageBuffer = Buffer.from(await response.arrayBuffer());
+      
+      // Validate file size (max 10MB)
+      if (imageBuffer.length > 10 * 1024 * 1024) {
+        return res.status(400).json({ message: "Image file too large" });
+      }
+      
+      // Sanitize filename to prevent path traversal
+      const sanitizedFilename = (filename as string || 'image.png')
+        .replace(/[^a-zA-Z0-9.-]/g, '_')
+        .replace(/^\.+/, '')
+        .substring(0, 100);
+      
+      // Set appropriate headers for download
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${sanitizedFilename}"`);
+      res.setHeader('Content-Length', imageBuffer.length);
+      
+      // Send the image buffer
+      res.send(imageBuffer);
+    } catch (error) {
+      res.status(500).json({ 
+        message: "Failed to download image" 
       });
     }
   });
