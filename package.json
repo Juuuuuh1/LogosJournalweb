@@ -11,7 +11,7 @@
     "db:push": "node scripts/require-database-url.mjs && drizzle-kit push"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.2.2",
+    "@hookform/resolvers": "^7.0.13",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@neondatabase/serverless": "^1.0.2",
     "@radix-ui/react-dialog": "^1.1.15",
@@ -31,9 +31,9 @@
     "express": "^4.22.1",
     "express-rate-limit": "^8.2.1",
     "express-session": "^1.19.0",
-    "lucide-react": "^0.563.0",
-    "nanoid": "^5.1.6",
-    "openai": "^6.16.0",
+    "lucide-react": "^1.90.0",
+    "nanoid": "^6.0.2",
+    "openai": "^7.73.0",
     "passport": "^0.7.0",
     "passport-local": "^1.0.0",
     "passport-oauth2": "^1.8.0",
@@ -42,7 +42,7 @@
     "react-hook-form": "^7.71.1",
     "tailwind-merge": "^3.4.0",
     "tailwindcss-animate": "^1.0.7",
-    "vite": "^7.3.1",
+    "vite": "^8.4.2",
     "wouter": "^3.9.0",
     "zod": "^4.6.7",
     "zod-validation-error": "^5.0.0"
@@ -68,7 +68,7 @@
     "tailwindcss": "^3.4.17",
     "tsx": "^4.21.0",
     "typescript": "5.9.3",
-    "vite": "^7.1.2"
+    "vite": "^8.4.2"
   },
   "optionalDependencies": {
     "bufferutil": "^4.1.0"
