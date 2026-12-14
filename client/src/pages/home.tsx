@@ -42,8 +42,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Shield,
-  Search,
-  Github
+  Search
 } from "lucide-react";
 import logoImage from "@assets/image_1754419399979.png";
 import type { PhilosophicalQuestion, QuestionResponse, JournalResponse, ImageResponse } from "@shared/schema";
